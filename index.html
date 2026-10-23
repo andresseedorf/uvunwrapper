@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>True UV Net Unwrapper</title>
+    <title>UV Unwrapper</title>
     <style>
         body {
             margin: 0;
@@ -12,17 +12,38 @@
             background-color: #0b0c10;
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             color: #c5c6c7;
-            touch-action: none; /* Prevent accidental browser pull-to-refresh on mobile */
+            touch-action: none;
         }
         
         #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
             width: 100vw;
             height: 100vh;
-            display: block;
+            z-index: 0;
+        }
+
+        #split-container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
             position: absolute;
             top: 0;
             left: 0;
             z-index: 1;
+            pointer-events: none; 
+        }
+
+        #left-pane, #right-pane {
+            flex: 1;
+            position: relative;
+            height: 100%;
+            pointer-events: auto; 
+        }
+
+        #left-pane {
+            border-right: 2px solid rgba(102, 252, 241, 0.3);
         }
 
         #ui-layer {
@@ -33,62 +54,128 @@
             height: 100%;
             pointer-events: none;
             z-index: 10;
-            display: flex;
-            justify-content: space-between;
-            padding: 20px;
-            box-sizing: border-box;
+        }
+
+        #uv-labels {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: auto; 
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        #uv-labels h3 {
+            margin: 0;
+            color: #66fcf1;
+            font-size: 1.2rem;
+            letter-spacing: 0.5px;
+        }
+
+        #uv-labels p {
+            margin: 5px 0 12px 0;
+            color: #fff;
+            font-size: 0.85rem;
+            pointer-events: none;
+        }
+
+        #view-3d-labels {
+            position: absolute;
+            top: 20px;
+            left: calc(50% + 20px);
+            pointer-events: auto;
+        }
+
+        .btn-action {
+            pointer-events: auto;
+            background: rgba(31, 40, 51, 0.9);
+            color: #66fcf1;
+            border: 1px solid #45a29e;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+
+        .btn-action:hover {
+            background: #45a29e;
+            color: #0b0c10;
+        }
+
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+
+        #controls-wrapper {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 320px;
+            pointer-events: auto;
         }
 
         .panel {
             background: rgba(31, 40, 51, 0.9);
-            padding: 24px;
             border-radius: 12px;
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             border: 1px solid rgba(102, 252, 241, 0.2);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-            pointer-events: auto;
             display: flex;
             flex-direction: column;
+            overflow: hidden;
         }
 
-        #info-panel {
-            max-width: 320px;
-            height: fit-content;
+        #panel-header-main {
+            padding: 16px 20px;
+            background: rgba(102, 252, 241, 0.1);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: move;
+            user-select: none;
         }
 
-        #info-panel h1 {
-            margin: 0 0 12px 0;
-            font-size: 1.5rem;
-            color: #66fcf1;
-            text-shadow: 0 0 12px rgba(102, 252, 241, 0.4);
-            letter-spacing: 0.5px;
-        }
-
-        #info-panel p {
-            margin: 0;
-            font-size: 0.9rem;
-            line-height: 1.5;
-        }
-        
-        .highlight {
-            margin-top: 8px; 
-            font-size: 0.8rem; 
-            color: #45a29e;
-        }
-
-        #controls-panel {
-            width: 300px;
-            height: fit-content;
-            gap: 16px;
-        }
-
-        #controls-panel h3 {
+        #panel-header-main h3 {
             margin: 0;
             font-size: 1.1rem;
+            color: #66fcf1;
+            text-shadow: 0 0 8px rgba(102, 252, 241, 0.3);
+        }
+
+        #panel-header-mapping {
+            padding: 12px 20px;
+            background: rgba(11, 12, 16, 0.6);
+            border-top: 1px solid rgba(255,255,255,0.05);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #panel-header-mapping h4 {
+            margin: 0;
+            font-size: 1rem;
             color: #ffffff;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            padding-bottom: 10px;
+            font-weight: 500;
+        }
+
+        #btn-collapse {
+            background: none;
+            border: none;
+            color: #66fcf1;
+            font-size: 1.5rem;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 4px;
+            transition: transform 0.2s;
+        }
+
+        .panel-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
         }
 
         .control-group {
@@ -97,39 +184,21 @@
             gap: 8px;
         }
 
-        .control-group.mapping-header {
-            margin-top: 4px;
-            padding-top: 12px;
-            border-top: 1px solid rgba(255,255,255,0.1);
-        }
-
         .control-group label {
             font-size: 0.85rem;
-            color: #66fcf1;
+            color: #c5c6c7;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
 
         .val-display {
-            color: #c5c6c7;
+            color: #fff;
             font-family: monospace;
             background: #0b0c10;
             padding: 2px 6px;
             border-radius: 4px;
-        }
-
-        select {
-            background: #1f2833;
-            color: #fff;
-            border: 1px solid #45a29e;
-            padding: 10px;
-            border-radius: 8px;
-            outline: none;
-            cursor: pointer;
-            font-size: 0.95rem;
-            width: 100%;
-            appearance: none;
+            border: 1px solid rgba(255,255,255,0.1);
         }
 
         input[type="range"] {
@@ -149,14 +218,13 @@
 
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            height: 24px;
-            width: 24px;
+            height: 20px;
+            width: 20px;
             border-radius: 50%;
             background: #66fcf1;
             cursor: pointer;
-            margin-top: -10px;
-            box-shadow: 0 0 10px rgba(102, 252, 241, 0.5);
-            border: 2px solid #1f2833;
+            margin-top: -8px;
+            box-shadow: 0 0 8px rgba(102, 252, 241, 0.5);
             transition: transform 0.1s;
         }
 
@@ -164,52 +232,17 @@
             transform: scale(1.15);
         }
 
-        input[type="range"]:focus {
-            outline: none;
-        }
+        input[type="range"]:focus { outline: none; }
 
         @media (max-width: 768px) {
-            #ui-layer {
-                flex-direction: column;
-                justify-content: flex-end;
-                padding: 0;
-            }
-            
-            #info-panel {
-                display: none; /* Hide heavy text on mobile to prioritize canvas/controls */
-            }
-
-            #controls-panel {
-                width: 100%;
-                max-height: 55vh;
-                border-radius: 20px 20px 0 0;
-                border-left: none;
-                border-right: none;
-                border-bottom: none;
-                padding: 20px 20px 30px 20px; /* Extra padding for bottom safe area */
-                overflow-y: auto;
-                background: rgba(31, 40, 51, 0.92);
-            }
-            
-            /* Larger touch targets on mobile */
-            .control-group {
-                gap: 12px;
-            }
-            
-            input[type="range"] {
-                margin: 12px 0;
-            }
-            
-            input[type="range"]::-webkit-slider-thumb {
-                height: 28px;
-                width: 28px;
-                margin-top: -12px;
-            }
-            
-            select {
-                padding: 12px;
-                font-size: 1rem;
-            }
+            #split-container { flex-direction: column; }
+            #left-pane { flex: 0 0 45vh; border-right: none; border-bottom: 2px solid rgba(102, 252, 241, 0.3); }
+            #right-pane { flex: 1; }
+            #controls-wrapper { position: relative; right: auto; top: auto; width: 100%; margin-top: auto; }
+            .panel { border-radius: 20px 20px 0 0; border: none; }
+            #panel-header-main { cursor: default; }
+            #mapping-content { padding-bottom: 30px; }
+            #view-3d-labels { top: calc(45vh + 20px); left: 20px; }
         }
     </style>
     <script type="importmap">
@@ -222,66 +255,109 @@
     </script>
 </head>
 <body>
+    <div id="canvas-container"></div>
+
+    <div id="split-container">
+        <div id="left-pane"></div>
+        <div id="right-pane"></div>
+    </div>
+
     <div id="ui-layer">
-        <div id="info-panel" class="panel">
-            <h1>UV Net Unwrapper</h1>
-            <p>Observe how 3D volumes unfold into distinct 2D UV islands.</p>
-            <p class="highlight">Use the Unwrap slider to seamlessly flatten the geometry and lock the camera to the 2D layout.</p>
+        <div id="uv-labels">
+            <h3>Interactive 2D UV Net</h3>
+            <p>Drag the yellow nodes to deform the geometry.<br><span style="color:#aaa;">(Scroll to zoom, click empty space to pan)</span></p>
+            <button id="btn-reset-uv" class="btn-action">Reset Nodes</button>
         </div>
 
-        <div id="controls-panel" class="panel">
-            <h3>Volume & Geometry</h3>
-            
-            <div class="control-group">
-                <label for="shape-select">3D Shape</label>
-                <select id="shape-select">
-                    <option value="Cube">Cube (4x3 Cross Net)</option>
-                    <option value="Cylinder">Cylinder (Caps + Rect)</option>
-                    <option value="Sphere">Sphere (Equirectangular)</option>
-                </select>
-            </div>
+        <div id="view-3d-labels">
+            <button id="btn-reset-3d" class="btn-action">Reset 3D View</button>
+        </div>
 
-            <div class="control-group">
-                <label>Unwrap to 2D <span id="val-unwrap" class="val-display">0.00</span></label>
-                <input type="range" id="slider-unwrap" min="0" max="1" step="0.01" value="0">
-            </div>
+        <div id="controls-wrapper">
+            <div class="panel">
+                <div id="panel-header-main">
+                    <h3>UV Net Unwrapper</h3>
+                </div>
+                <div class="panel-content" style="padding-bottom: 16px;">
+                    <div class="control-group">
+                        <label style="color: #66fcf1; font-weight: bold;">Unwrap to 2D <span id="val-unwrap" class="val-display">0.00</span></label>
+                        <input type="range" id="slider-unwrap" min="0" max="1" step="0.01" value="0">
+                    </div>
+                </div>
 
-            <h3 class="control-group mapping-header">Mapping Controls</h3>
-
-            <div class="control-group">
-                <label>U Offset <span id="val-u-offset" class="val-display">0.00</span></label>
-                <input type="range" id="slider-u-offset" min="-1" max="1" step="0.01" value="0">
-            </div>
-
-            <div class="control-group">
-                <label>V Offset <span id="val-v-offset" class="val-display">0.00</span></label>
-                <input type="range" id="slider-v-offset" min="-1" max="1" step="0.01" value="0">
-            </div>
-
-            <div class="control-group">
-                <label>U Scale <span id="val-u-scale" class="val-display">1.00</span></label>
-                <input type="range" id="slider-u-scale" min="0.1" max="5" step="0.01" value="1">
-            </div>
-
-            <div class="control-group">
-                <label>V Scale <span id="val-v-scale" class="val-display">1.00</span></label>
-                <input type="range" id="slider-v-scale" min="0.1" max="5" step="0.01" value="1">
+                <div id="panel-header-mapping">
+                    <h4>Mapping Controls</h4>
+                    <button id="btn-collapse">−</button>
+                </div>
+                <div id="mapping-content" class="panel-content">
+                    <div class="control-group" style="flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label for="checkbox-tile" style="margin: 0;">Tile Texture</label>
+                        <input type="checkbox" id="checkbox-tile" checked style="width: auto; margin: 0; cursor: pointer; transform: scale(1.2);">
+                    </div>
+                    <div class="control-group">
+                        <label>U Offset <span id="val-u-offset" class="val-display">0.00</span></label>
+                        <input type="range" id="slider-u-offset" min="-1" max="1" step="0.01" value="0">
+                    </div>
+                    <div class="control-group">
+                        <label>V Offset <span id="val-v-offset" class="val-display">0.00</span></label>
+                        <input type="range" id="slider-v-offset" min="-1" max="1" step="0.01" value="0">
+                    </div>
+                    <div class="control-group">
+                        <label>U Scale <span id="val-u-scale" class="val-display">1.00</span></label>
+                        <input type="range" id="slider-u-scale" min="0.1" max="5" step="0.01" value="1">
+                    </div>
+                    <div class="control-group">
+                        <label>V Scale <span id="val-v-scale" class="val-display">1.00</span></label>
+                        <input type="range" id="slider-v-scale" min="0.1" max="5" step="0.01" value="1">
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-
-    <div id="canvas-container"></div>
 
     <script type="module">
         import * as THREE from 'three';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-        // Texture Generators
+        // --- UI Dragging & Collapsing ---
+        const panelWrapper = document.getElementById('controls-wrapper');
+        const headerMain = document.getElementById('panel-header-main');
+        const btnCollapse = document.getElementById('btn-collapse');
+        const mappingContent = document.getElementById('mapping-content');
+        
+        let isDraggingPanel = false, startX, startY, initialX, initialY;
+
+        headerMain.addEventListener('mousedown', (e) => {
+            if (window.innerWidth <= 768) return;
+            isDraggingPanel = true;
+            startX = e.clientX; startY = e.clientY;
+            const rect = panelWrapper.getBoundingClientRect();
+            initialX = rect.left; initialY = rect.top;
+            
+            panelWrapper.style.position = 'absolute';
+            panelWrapper.style.right = 'auto';
+            panelWrapper.style.left = `${initialX}px`;
+            panelWrapper.style.top = `${initialY}px`;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingPanel) return;
+            panelWrapper.style.left = `${initialX + (e.clientX - startX)}px`;
+            panelWrapper.style.top = `${initialY + (e.clientY - startY)}px`;
+        });
+        window.addEventListener('mouseup', () => isDraggingPanel = false);
+
+        btnCollapse.addEventListener('click', () => {
+            const isCollapsed = mappingContent.style.display === 'none';
+            mappingContent.style.display = isCollapsed ? 'flex' : 'none';
+            btnCollapse.innerText = isCollapsed ? '−' : '□';
+        });
+
+        // --- Texture Generator ---
         function createCubeTexture() {
             const size = 1024;
             const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
+            canvas.width = size; canvas.height = size;
             const ctx = canvas.getContext('2d');
 
             ctx.fillStyle = '#0f1115';
@@ -289,15 +365,10 @@
 
             function drawCell(u, v, color, text) {
                 const s = size / 4; 
-                const x = u * s;
-                const y = size - (v * s) - s; 
+                const x = u * s; const y = size - (v * s) - s; 
                 
-                ctx.fillStyle = color;
-                ctx.fillRect(x, y, s, s);
-                
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 4;
-                ctx.strokeRect(x, y, s, s);
+                ctx.fillStyle = color; ctx.fillRect(x, y, s, s);
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(x, y, s, s);
                 
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
                 ctx.lineWidth = 1;
@@ -308,8 +379,7 @@
 
                 ctx.fillStyle = '#ffffff';
                 ctx.font = 'bold 36px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText(text, x + s/2, y + s/2);
             }
 
@@ -328,172 +398,143 @@
             return texture;
         }
 
-        function createCylinderTexture() {
-            const size = 1024;
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
+        const texCube = createCubeTexture();
 
-            ctx.fillStyle = '#0f1115';
-            ctx.fillRect(0, 0, size, size);
+        // --- SINGLE WebGL Renderer Architecture ---
+        const container = document.getElementById('canvas-container');
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setScissorTest(true); 
+        container.appendChild(renderer.domElement);
 
-            function drawLabel(x, y, text) {
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 42px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(text, x, y);
-            }
+        const leftPane = document.getElementById('left-pane');
+        const rightPane = document.getElementById('right-pane');
 
-            // Top Cap (Top Left quadrant)
-            ctx.fillStyle = '#e91e63';
-            ctx.fillRect(0, 0, 512, 512);
-            ctx.beginPath(); ctx.arc(256, 256, 254, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; ctx.fill();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
-            drawLabel(256, 256, 'TOP CAP');
+        // --- Shared Uniforms ---
+        const sharedUniforms = {
+            uTexture: { value: texCube },
+            uUnwrap: { value: 0.0 },
+            uNetSize: { value: new THREE.Vector2(8.0, 8.0) },
+            uOffset: { value: new THREE.Vector2(0, 0) },
+            uScale: { value: new THREE.Vector2(1, 1) },
+            uTile: { value: 1.0 } 
+        };
 
-            // Bottom Cap (Top Right quadrant)
-            ctx.fillStyle = '#2196f3';
-            ctx.fillRect(512, 0, 512, 512);
-            ctx.beginPath(); ctx.arc(768, 256, 254, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; ctx.fill();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
-            drawLabel(768, 256, 'BTM CAP');
+        // ==========================================
+        // LEFT PANE: 2D TEXTURE SPACE
+        // ==========================================
+        const sceneUV = new THREE.Scene();
+        sceneUV.background = new THREE.Color('#111111');
 
-            // Side Wall (Bottom Half)
-            ctx.fillStyle = '#4caf50';
-            ctx.fillRect(0, 512, 1024, 512);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-            ctx.lineWidth = 2;
-            for(let i = 0; i <= 1024; i += 64) {
-                ctx.beginPath(); ctx.moveTo(i, 512); ctx.lineTo(i, 1024); ctx.stroke();
-                if(i <= 512) {
-                    ctx.beginPath(); ctx.moveTo(0, 512 + i); ctx.lineTo(1024, 512 + i); ctx.stroke();
+        const cameraUV = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+        cameraUV.position.set(0.5, 0.5, 5);
+
+        const controlsUV = new OrbitControls(cameraUV, leftPane);
+        controlsUV.enableRotate = false; 
+        controlsUV.target.set(0.5, 0.5, 0);
+
+        const planeGeo = new THREE.PlaneGeometry(20, 20);
+        const uvMaterial = new THREE.ShaderMaterial({
+            uniforms: sharedUniforms,
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = position.xy; 
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
                 }
-            }
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(2, 514, 1020, 508);
-            drawLabel(512, 768, 'SIDE WALL');
-
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.colorSpace = THREE.SRGBColorSpace;
-            texture.magFilter = THREE.LinearFilter;
-            texture.wrapS = THREE.RepeatWrapping;
-            texture.wrapT = THREE.RepeatWrapping;
-            return texture;
-        }
-
-        function createSphereTexture() {
-            // Equirectangular mapping requires a 2:1 ratio
-            const width = 1024;
-            const height = 512;
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-
-            ctx.fillStyle = '#1e88e5'; 
-            ctx.fillRect(0, 0, width, height);
-
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-            ctx.lineWidth = 2;
-            
-            for(let y = 0; y <= height; y += 64) {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-            }
-            for(let x = 0; x <= width; x += 64) {
-                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-            }
-
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-            ctx.fillRect(0, 0, width, 64); 
-            ctx.fillRect(0, height - 64, width, 64); 
-
-            ctx.strokeStyle = '#ffeb3b';
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2); ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.shadowColor = 'rgba(0,0,0,0.8)';
-            ctx.shadowBlur = 6;
-
-            ctx.font = 'bold 32px Inter, sans-serif';
-            ctx.fillText('NORTH POLE', width / 2, 32);
-            ctx.fillText('SOUTH POLE', width / 2, height - 32);
-            
-            ctx.font = 'bold 48px Inter, sans-serif';
-            ctx.fillStyle = '#ffeb3b';
-            ctx.fillText('E Q U A T O R', width / 2, height / 2);
-
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.colorSpace = THREE.SRGBColorSpace;
-            texture.magFilter = THREE.LinearFilter;
-            texture.wrapS = THREE.RepeatWrapping;
-            texture.wrapT = THREE.RepeatWrapping;
-            return texture;
-        }
-
-        const vertexShader = `
-            uniform float uUnwrap;
-            uniform vec2 uNetSize;
-            
-            varying vec2 vUv;
-            varying vec3 vNormal;
-
-            void main() {
-                vUv = uv;
-
-                vec3 pos3D = position;
-                vec3 normal3D = normalMatrix * normal;
-
-                // Flatten onto Z=0 plane using UV coords.
-                vec3 pos2D = vec3((uv.x - 0.5) * uNetSize.x, (uv.y - 0.5) * uNetSize.y, 0.0);
-                vec3 normal2D = vec3(0.0, 0.0, 1.0); 
-
-                vec3 finalPos = mix(pos3D, pos2D, uUnwrap);
-                vNormal = mix(normal3D, normal2D, uUnwrap);
-
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(finalPos, 1.0);
-            }
-        `;
-
-        const fragmentShader = `
-            uniform sampler2D uTexture;
-            uniform vec2 uOffset;
-            uniform vec2 uScale;
-            
-            varying vec2 vUv;
-            varying vec3 vNormal;
-
-            void main() {
-                vec2 transformedUv = (vUv * uScale) + uOffset;
-                vec4 texColor = texture2D(uTexture, transformedUv);
-
-                vec3 norm = normalize(vNormal);
-                if (!gl_FrontFacing) {
-                    norm = -norm;
+            `,
+            fragmentShader: `
+                uniform sampler2D uTexture;
+                uniform vec2 uOffset;
+                uniform vec2 uScale;
+                uniform float uTile;
+                varying vec2 vUv;
+                void main() {
+                    vec2 transformedUv = (vUv * uScale) + uOffset;
+                    vec4 texColor = texture2D(uTexture, transformedUv);
+                    
+                    if (uTile < 0.5 && (transformedUv.x < 0.0 || transformedUv.x > 1.0 || transformedUv.y < 0.0 || transformedUv.y > 1.0)) {
+                        gl_FragColor = vec4(0.06, 0.067, 0.082, 1.0); 
+                    } else {
+                        gl_FragColor = texColor;
+                    }
                 }
+            `,
+            side: THREE.DoubleSide
+        });
+        const uvPlane = new THREE.Mesh(planeGeo, uvMaterial);
+        uvPlane.position.z = -0.1;
+        sceneUV.add(uvPlane);
 
-                vec3 lightDir = normalize(vec3(0.3, 0.8, 1.0));
-                float diff = max(dot(norm, lightDir), 0.0);
-                float lighting = 0.4 + (diff * 0.6);
+        const tileGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(1, 1, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0)
+        ]);
+        const tileLine = new THREE.Line(tileGeo, new THREE.LineBasicMaterial({ color: 0xffeb3b }));
+        sceneUV.add(tileLine);
 
-                gl_FragColor = vec4(texColor.rgb * lighting, texColor.a);
-            }
-        `;
+        // ==========================================
+        // RIGHT PANE: 3D INTERACTIVE UNWRAPPER
+        // ==========================================
+        const scene3D = new THREE.Scene();
+        scene3D.background = new THREE.Color('#0b0c10');
+        
+        const camera3D = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+        camera3D.position.set(0, 0, 9);
+
+        const controls3D = new OrbitControls(camera3D, rightPane);
+        controls3D.enableDamping = true; controls3D.dampingFactor = 0.05;
+
+        const material3D = new THREE.ShaderMaterial({
+            uniforms: sharedUniforms,
+            vertexShader: `
+                uniform float uUnwrap;
+                uniform vec2 uNetSize;
+                varying vec2 vUv;
+                varying vec3 vNormal;
+                void main() {
+                    vUv = uv;
+                    vec3 pos3D = position;
+                    vec3 normal3D = normalMatrix * normal;
+                    vec3 pos2D = vec3((uv.x - 0.5) * uNetSize.x, (uv.y - 0.5) * uNetSize.y, 0.0);
+                    vec3 normal2D = vec3(0.0, 0.0, 1.0); 
+                    vec3 finalPos = mix(pos3D, pos2D, uUnwrap);
+                    vNormal = mix(normal3D, normal2D, uUnwrap);
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(finalPos, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D uTexture;
+                uniform vec2 uOffset;
+                uniform vec2 uScale;
+                uniform float uTile;
+                varying vec2 vUv;
+                varying vec3 vNormal;
+                void main() {
+                    vec2 transformedUv = (vUv * uScale) + uOffset;
+                    vec4 texColor = texture2D(uTexture, transformedUv);
+                    
+                    if (uTile < 0.5 && (transformedUv.x < 0.0 || transformedUv.x > 1.0 || transformedUv.y < 0.0 || transformedUv.y > 1.0)) {
+                        texColor = vec4(0.06, 0.067, 0.082, 1.0);
+                    }
+                    
+                    vec3 norm = normalize(vNormal);
+                    if (!gl_FrontFacing) norm = -norm;
+                    float diff = max(dot(norm, normalize(vec3(0.3, 0.8, 1.0))), 0.0);
+                    gl_FragColor = vec4(texColor.rgb * (0.4 + diff * 0.6), texColor.a);
+                }
+            `,
+            side: THREE.DoubleSide 
+        });
 
         function createNetBox() {
             const geo = new THREE.BoxGeometry(2, 2, 2).toNonIndexed();
             const uvs = geo.attributes.uv;
-            
             const faceOffsets = [
                 [0.50, 0.25], [0.00, 0.25], [0.25, 0.50], 
                 [0.25, 0.00], [0.25, 0.25], [0.75, 0.25]
             ];
-
             for(let face = 0; face < 6; face++) {
                 for(let v = 0; v < 6; v++) {
                     const idx = (face * 6) + v;
@@ -505,215 +546,318 @@
             return geo;
         }
 
-        function createNetCylinder() {
-            const geo = new THREE.CylinderGeometry(1.2, 1.2, 2.5, 64).toNonIndexed();
-            const uvs = geo.attributes.uv;
-            const normals = geo.attributes.normal;
+        const cubeGeo = createNetBox();
+        const cubeMesh = new THREE.Mesh(cubeGeo, material3D);
+        scene3D.add(cubeMesh);
 
-            for(let i = 0; i < uvs.count; i++) {
-                const u = uvs.getX(i);
-                const v = uvs.getY(i);
-                const ny = normals.getY(i);
-
-                if(ny > 0.5) uvs.setXY(i, u * 0.5, 0.5 + (v * 0.5));
-                else if(ny < -0.5) uvs.setXY(i, 0.5 + (u * 0.5), 0.5 + (v * 0.5));
-                else uvs.setXY(i, u, v * 0.5);
+        // ==========================================
+        // INTERACTIVE UV NODES & WIREFRAME
+        // ==========================================
+        
+        const uvs = cubeGeo.attributes.uv;
+        const uniqueUVs = []; 
+        
+        for (let i = 0; i < uvs.count; i++) {
+            const u = uvs.getX(i); const v = uvs.getY(i);
+            let found = false;
+            for (let j = 0; j < uniqueUVs.length; j++) {
+                if (Math.abs(uniqueUVs[j].u - u) < 0.001 && Math.abs(uniqueUVs[j].v - v) < 0.001) {
+                    uniqueUVs[j].indices.push(i);
+                    found = true; break;
+                }
             }
-            return geo;
+            if (!found) uniqueUVs.push({ u: u, v: v, initialU: u, initialV: v, indices: [i] });
         }
 
-        function createNetSphere() {
-            return new THREE.SphereGeometry(1.6, 64, 32).toNonIndexed();
-        }
-
-        const container = document.getElementById('canvas-container');
-        const scene = new THREE.Scene();
-
-        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.set(0, 0, 9);
-
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        container.appendChild(renderer.domElement);
-
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.05;
-
-        const texCube = createCubeTexture();
-        const texCylinder = createCylinderTexture();
-        const texSphere = createSphereTexture();
-
-        const uniforms = {
-            uTexture: { value: texCube },
-            uUnwrap: { value: 0.0 },
-            uNetSize: { value: new THREE.Vector2(8.0, 8.0) }, // Default size for 1:1 maps
-            uOffset: { value: new THREE.Vector2(0, 0) },
-            uScale: { value: new THREE.Vector2(1, 1) }
-        };
-
-        const material = new THREE.ShaderMaterial({
-            vertexShader,
-            fragmentShader,
-            uniforms,
-            side: THREE.DoubleSide 
+        const interactivePoints = [];
+        const pointGeo = new THREE.PlaneGeometry(0.016, 0.016); // 1/3 size and square
+        const pointMat = new THREE.MeshBasicMaterial({ color: 0xffff00 }); // Yellow nodes
+        
+        uniqueUVs.forEach(uvData => {
+            const pt = new THREE.Mesh(pointGeo, pointMat);
+            pt.position.set(uvData.u, uvData.v, 0.1);
+            pt.userData = { 
+                indices: uvData.indices, 
+                initialU: uvData.initialU, 
+                initialV: uvData.initialV 
+            };
+            sceneUV.add(pt);
+            interactivePoints.push(pt);
         });
 
-        const geometries = {
-            Cube: { geo: createNetBox(), tex: texCube, netSize: new THREE.Vector2(8.0, 8.0) },
-            Cylinder: { geo: createNetCylinder(), tex: texCylinder, netSize: new THREE.Vector2(8.0, 8.0) },
-            Sphere: { geo: createNetSphere(), tex: texSphere, netSize: new THREE.Vector2(12.0, 6.0) } // 2:1 mapping
-        };
+        const wireGeo = new THREE.BufferGeometry();
+        const wirePos = new Float32Array(uvs.count * 3);
+        wireGeo.setAttribute('position', new THREE.BufferAttribute(wirePos, 3));
+        const wireMat = new THREE.MeshBasicMaterial({ color: 0x66fcf1, wireframe: true });
+        const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+        wireMesh.position.z = 0.05;
+        sceneUV.add(wireMesh);
 
-        let currentMesh = new THREE.Mesh(geometries.Cube.geo, material);
-        scene.add(currentMesh);
+        function syncGeometryToPoints() {
+            interactivePoints.forEach(pt => {
+                pt.userData.indices.forEach(idx => {
+                    uvs.setXY(idx, pt.position.x, pt.position.y);
+                });
+            });
+            uvs.needsUpdate = true;
+            
+            for(let i=0; i < uvs.count; i++) {
+                wirePos[i*3] = uvs.getX(i);
+                wirePos[i*3+1] = uvs.getY(i);
+                wirePos[i*3+2] = 0;
+            }
+            wireGeo.attributes.position.needsUpdate = true;
+        }
+        syncGeometryToPoints(); 
+
+        // Resets
+        document.getElementById('btn-reset-uv').addEventListener('click', (e) => {
+            e.stopPropagation();
+            interactivePoints.forEach(pt => {
+                pt.position.set(pt.userData.initialU, pt.userData.initialV, 0.1);
+            });
+            syncGeometryToPoints();
+        });
 
         let is3DMode = true;
-        const savedCamPos = new THREE.Vector3();
+        const savedCamPos = new THREE.Vector3().copy(camera3D.position);
         const savedCamQuat = new THREE.Quaternion();
-        const savedTarget = new THREE.Vector3();
+        const savedTarget = new THREE.Vector3(); 
         const savedMeshRot = new THREE.Euler();
         
-        const frontalCamPos = new THREE.Vector3(0, 0, 13); // Default Z, recalculated below
+        document.getElementById('btn-reset-3d').addEventListener('click', (e) => {
+            e.stopPropagation();
+            cubeMesh.rotation.set(0, 0, 0);
+            camera3D.position.set(0, 0, 9);
+            camera3D.quaternion.identity();
+            controls3D.target.set(0, 0, 0);
+            controls3D.update();
+            
+            savedCamPos.copy(camera3D.position);
+            savedCamQuat.copy(camera3D.quaternion);
+            savedTarget.copy(controls3D.target);
+            savedMeshRot.set(0, 0, 0);
+        });
+
+        // Dragging Logic
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let draggedPoint = null;
+        let hoveredPoint = null;
+
+        leftPane.addEventListener('pointerdown', (e) => {
+            if (e.target.id === 'btn-reset-uv' || sharedUniforms.uUnwrap.value > 0.0) return; // Lock if unwrapped
+            const rect = leftPane.getBoundingClientRect();
+            mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, cameraUV);
+            const intersects = raycaster.intersectObjects(interactivePoints);
+            
+            if (intersects.length > 0) {
+                draggedPoint = intersects[0].object;
+                draggedPoint.scale.set(1.5, 1.5, 1.5);
+                controlsUV.enabled = false;
+                leftPane.style.cursor = 'grabbing';
+            }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (isDraggingPanel) return;
+
+            if (sharedUniforms.uUnwrap.value > 0.0) {
+                if (draggedPoint) {
+                    draggedPoint.scale.set(1, 1, 1);
+                    draggedPoint = null;
+                    controlsUV.enabled = true;
+                }
+                if (hoveredPoint) {
+                    hoveredPoint.scale.set(1, 1, 1);
+                    hoveredPoint = null;
+                }
+                leftPane.style.cursor = 'default';
+                return; // Lock if unwrapped
+            }
+            
+            const rect = leftPane.getBoundingClientRect();
+            mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            if (draggedPoint) {
+                raycaster.setFromCamera(mouse, cameraUV);
+                const plane = new THREE.Plane(new THREE.Vector3(0,0,1), 0);
+                const target = new THREE.Vector3();
+                if (raycaster.ray.intersectPlane(plane, target)) {
+                    draggedPoint.position.x = target.x;
+                    draggedPoint.position.y = target.y;
+                    syncGeometryToPoints();
+                }
+                return;
+            }
+
+            if (e.target === leftPane) {
+                raycaster.setFromCamera(mouse, cameraUV);
+                const intersects = raycaster.intersectObjects(interactivePoints);
+                if (intersects.length > 0) {
+                    if (hoveredPoint !== intersects[0].object) {
+                        if (hoveredPoint) hoveredPoint.scale.set(1, 1, 1);
+                        hoveredPoint = intersects[0].object;
+                        hoveredPoint.scale.set(1.5, 1.5, 1.5); 
+                        leftPane.style.cursor = 'grab';
+                    }
+                } else {
+                    if (hoveredPoint) {
+                        hoveredPoint.scale.set(1, 1, 1);
+                        hoveredPoint = null;
+                        leftPane.style.cursor = 'default';
+                    }
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (draggedPoint) {
+                draggedPoint.scale.set(1, 1, 1);
+                draggedPoint = null;
+                controlsUV.enabled = true;
+                leftPane.style.cursor = 'default';
+            }
+        });
+
+        // ==========================================
+        // CAMERA, RESIZE & MATH SAFETY
+        // ==========================================
+        const frontalCamPos = new THREE.Vector3(0, 0, 13);
         const frontalCamQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0));
 
-        // Function to dynamically calculate camera Z to fit the 2D layout perfectly, maintaining scale on mobile
-        function updateFrontalCameraDistance() {
-            const aspect = window.innerWidth / window.innerHeight;
-            const fovRad = THREE.MathUtils.degToRad(camera.fov);
-            const netSize = uniforms.uNetSize.value;
+        let leftW, leftH, rightW, rightH, leftX, leftY, rightX, rightY;
+
+        function resize() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            renderer.setSize(width, height);
+
+            const leftRect = leftPane.getBoundingClientRect();
+            const rightRect = rightPane.getBoundingClientRect();
             
-            // Calculate necessary distance to fit the height of the layout
+            leftW = Math.max(leftRect.width, 1);
+            leftH = Math.max(leftRect.height, 1);
+            leftX = leftRect.left;
+            leftY = height - leftRect.bottom; 
+
+            rightW = Math.max(rightRect.width, 1);
+            rightH = Math.max(rightRect.height, 1);
+            rightX = rightRect.left;
+            rightY = height - rightRect.bottom;
+
+            const aspectUV = leftW / leftH;
+            const viewSize = 1.6; 
+            cameraUV.left = -viewSize * aspectUV / 2;
+            cameraUV.right = viewSize * aspectUV / 2;
+            cameraUV.top = viewSize / 2;
+            cameraUV.bottom = -viewSize / 2;
+            cameraUV.updateProjectionMatrix();
+
+            camera3D.aspect = rightW / rightH;
+            camera3D.updateProjectionMatrix();
+
+            const fovRad = THREE.MathUtils.degToRad(camera3D.fov);
+            const netSize = sharedUniforms.uNetSize.value;
             const distanceForHeight = (netSize.y / 2) / Math.tan(fovRad / 2);
-            // Calculate necessary distance to fit the width of the layout considering aspect ratio
-            const distanceForWidth = (netSize.x / 2) / (aspect * Math.tan(fovRad / 2));
+            const distanceForWidth = (netSize.x / 2) / (camera3D.aspect * Math.tan(fovRad / 2));
+            const paddingHeight = width <= 768 ? 1.4 : 1.2;
             
-            // Add padding: Mobile views usually need slightly more padding due to UI overlay
-            const paddingHeight = window.innerWidth <= 768 ? 1.4 : 1.2;
-            const paddingWidth = 1.1; 
+            let targetZ = Math.max(distanceForHeight * paddingHeight, distanceForWidth * 1.1);
+            if (!isFinite(targetZ)) targetZ = 13; 
             
-            const targetZ = Math.max(distanceForHeight * paddingHeight, distanceForWidth * paddingWidth);
             frontalCamPos.z = targetZ;
             
-            // If we are currently unwrapped, snap to the new calculated position
-            if (!is3DMode && uniforms.uUnwrap.value === 1.0) {
-                camera.position.z = frontalCamPos.z;
+            if (!is3DMode && sharedUniforms.uUnwrap.value === 1.0) {
+                camera3D.position.z = frontalCamPos.z;
             }
         }
-        
-        // Initial calculation
-        updateFrontalCameraDistance();
+        window.addEventListener('resize', resize);
+        setTimeout(resize, 0); 
 
-        const elShape = document.getElementById('shape-select');
+        // --- Inputs & UI Sync ---
         const elUnwrap = document.getElementById('slider-unwrap');
+        const elTile = document.getElementById('checkbox-tile');
         const elUOffset = document.getElementById('slider-u-offset');
         const elVOffset = document.getElementById('slider-v-offset');
         const elUScale = document.getElementById('slider-u-scale');
         const elVScale = document.getElementById('slider-v-scale');
         
-        const valUnwrap = document.getElementById('val-unwrap');
-        const valUOffset = document.getElementById('val-u-offset');
-        const valVOffset = document.getElementById('val-v-offset');
-        const valUScale = document.getElementById('val-u-scale');
-        const valVScale = document.getElementById('val-v-scale');
-
-        elShape.addEventListener('change', (e) => {
-            const val = e.target.value;
-            scene.remove(currentMesh);
-            
-            const config = geometries[val];
-            uniforms.uTexture.value = config.tex;
-            uniforms.uNetSize.value.copy(config.netSize);
-            
-            currentMesh = new THREE.Mesh(config.geo, material);
-            
-            if (is3DMode) {
-                currentMesh.rotation.copy(savedMeshRot);
-            }
-            scene.add(currentMesh);
-            
-            // Recalculate camera distance based on the new shape's net size
-            updateFrontalCameraDistance();
-            
-            // Reset mapping sliders
-            elUOffset.value = 0; valUOffset.innerText = "0.00"; uniforms.uOffset.value.set(0, 0);
-            elVOffset.value = 0; valVOffset.innerText = "0.00";
-            elUScale.value = 1; valUScale.innerText = "1.00"; uniforms.uScale.value.set(1, 1);
-            elVScale.value = 1; valVScale.innerText = "1.00";
+        elTile.addEventListener('change', (e) => {
+            sharedUniforms.uTile.value = e.target.checked ? 1.0 : 0.0;
         });
 
         elUnwrap.addEventListener('input', (e) => {
             const val = parseFloat(e.target.value);
-            uniforms.uUnwrap.value = val;
-            valUnwrap.innerText = val.toFixed(2);
+            sharedUniforms.uUnwrap.value = val;
+            document.getElementById('val-unwrap').innerText = val.toFixed(2);
             
             if (val > 0 && is3DMode) {
-                is3DMode = false;
-                controls.enabled = false;
-                savedCamPos.copy(camera.position);
-                savedCamQuat.copy(camera.quaternion);
-                savedTarget.copy(controls.target);
+                is3DMode = false; controls3D.enabled = false;
+                savedCamPos.copy(camera3D.position); savedCamQuat.copy(camera3D.quaternion); savedTarget.copy(controls3D.target);
             } else if (val === 0 && !is3DMode) {
-                is3DMode = true;
-                controls.enabled = true;
-                camera.position.copy(savedCamPos);
-                camera.quaternion.copy(savedCamQuat);
-                controls.target.copy(savedTarget);
-                controls.update();
+                is3DMode = true; controls3D.enabled = true;
+                camera3D.position.copy(savedCamPos); camera3D.quaternion.copy(savedCamQuat); controls3D.target.copy(savedTarget);
+                controls3D.update();
             }
         });
 
         elUOffset.addEventListener('input', (e) => {
-            uniforms.uOffset.value.x = parseFloat(e.target.value);
-            valUOffset.innerText = uniforms.uOffset.value.x.toFixed(2);
+            sharedUniforms.uOffset.value.x = parseFloat(e.target.value);
+            document.getElementById('val-u-offset').innerText = sharedUniforms.uOffset.value.x.toFixed(2);
         });
         elVOffset.addEventListener('input', (e) => {
-            uniforms.uOffset.value.y = parseFloat(e.target.value);
-            valVOffset.innerText = uniforms.uOffset.value.y.toFixed(2);
+            sharedUniforms.uOffset.value.y = parseFloat(e.target.value);
+            document.getElementById('val-v-offset').innerText = sharedUniforms.uOffset.value.y.toFixed(2);
         });
         elUScale.addEventListener('input', (e) => {
-            uniforms.uScale.value.x = parseFloat(e.target.value);
-            valUScale.innerText = uniforms.uScale.value.x.toFixed(2);
+            sharedUniforms.uScale.value.x = parseFloat(e.target.value);
+            document.getElementById('val-u-scale').innerText = sharedUniforms.uScale.value.x.toFixed(2);
         });
         elVScale.addEventListener('input', (e) => {
-            uniforms.uScale.value.y = parseFloat(e.target.value);
-            valVScale.innerText = uniforms.uScale.value.y.toFixed(2);
+            sharedUniforms.uScale.value.y = parseFloat(e.target.value);
+            document.getElementById('val-v-scale').innerText = sharedUniforms.uScale.value.y.toFixed(2);
         });
 
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            updateFrontalCameraDistance(); // Recalculate fit on resize/orientation change
-        });
-
+        // --- Master Render Loop (Scissor Test) ---
         function animate() {
             requestAnimationFrame(animate);
             
-            const unwrapVal = uniforms.uUnwrap.value;
+            controlsUV.update();
+
+            const unwrapVal = sharedUniforms.uUnwrap.value;
+            
+            // Toggle node visibility when locked (unwrap > 0)
+            const nodesVisible = (unwrapVal === 0.0);
+            interactivePoints.forEach(pt => {
+                pt.visible = nodesVisible;
+            });
 
             if (!is3DMode) {
-                // Interpolate camera to flat view based on dynamic frontalCamPos
-                camera.position.lerpVectors(savedCamPos, frontalCamPos, unwrapVal);
-                camera.quaternion.slerpQuaternions(savedCamQuat, frontalCamQuat, unwrapVal);
-                
-                // Align object rotation
-                currentMesh.rotation.y = THREE.MathUtils.lerp(savedMeshRot.y, 0, unwrapVal);
-                currentMesh.rotation.x = THREE.MathUtils.lerp(savedMeshRot.x, 0, unwrapVal);
-                currentMesh.rotation.z = THREE.MathUtils.lerp(savedMeshRot.z, 0, unwrapVal);
-            } else {
-                if (unwrapVal === 0) {
-                    currentMesh.rotation.y += 0.005;
-                    currentMesh.rotation.x += 0.002;
-                    savedMeshRot.copy(currentMesh.rotation); 
+                if (isFinite(frontalCamPos.z) && isFinite(savedCamPos.z)) {
+                    camera3D.position.lerpVectors(savedCamPos, frontalCamPos, unwrapVal);
+                    camera3D.quaternion.slerpQuaternions(savedCamQuat, frontalCamQuat, unwrapVal);
+                    cubeMesh.rotation.y = THREE.MathUtils.lerp(savedMeshRot.y, 0, unwrapVal);
+                    cubeMesh.rotation.x = THREE.MathUtils.lerp(savedMeshRot.x, 0, unwrapVal);
+                    cubeMesh.rotation.z = THREE.MathUtils.lerp(savedMeshRot.z, 0, unwrapVal);
                 }
-                controls.update();
+            } else {
+                if (unwrapVal === 0) savedMeshRot.copy(cubeMesh.rotation); 
+                controls3D.update();
             }
 
-            renderer.render(scene, camera);
-        }
+            renderer.setViewport(leftX, leftY, leftW, leftH);
+            renderer.setScissor(leftX, leftY, leftW, leftH);
+            renderer.render(sceneUV, cameraUV);
 
+            renderer.setViewport(rightX, rightY, rightW, rightH);
+            renderer.setScissor(rightX, rightY, rightW, rightH);
+            renderer.render(scene3D, camera3D);
+        }
         animate();
     </script>
 </body>
