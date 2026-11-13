@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>UV Unwrapper</title>
+    <title>True UV Net Unwrapper - Interactive</title>
     <style>
         body {
             margin: 0;
@@ -292,7 +292,8 @@
                 <div id="mapping-content" class="panel-content">
                     <div class="control-group" style="flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                         <label for="checkbox-tile" style="margin: 0;">Tile Texture</label>
-                        <input type="checkbox" id="checkbox-tile" checked style="width: auto; margin: 0; cursor: pointer; transform: scale(1.2);">
+                        <!-- Tile texture disabled by default -->
+                        <input type="checkbox" id="checkbox-tile" style="width: auto; margin: 0; cursor: pointer; transform: scale(1.2);">
                     </div>
                     <div class="control-group">
                         <label>U Offset <span id="val-u-offset" class="val-display">0.00</span></label>
@@ -353,7 +354,7 @@
             btnCollapse.innerText = isCollapsed ? '−' : '□';
         });
 
-        // --- Texture Generator ---
+        // --- Texture & Sprite Generators ---
         function createCubeTexture() {
             const size = 1024;
             const canvas = document.createElement('canvas');
@@ -398,6 +399,22 @@
             return texture;
         }
 
+        function createTextSprite(text, color) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = color;
+            ctx.font = 'bold 120px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 128, 128);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.minFilter = THREE.LinearFilter;
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+            return new THREE.Sprite(spriteMaterial);
+        }
+
         const texCube = createCubeTexture();
 
         // --- SINGLE WebGL Renderer Architecture ---
@@ -406,6 +423,7 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setScissorTest(true); 
+        renderer.autoClear = false; 
         container.appendChild(renderer.domElement);
 
         const leftPane = document.getElementById('left-pane');
@@ -418,11 +436,11 @@
             uNetSize: { value: new THREE.Vector2(8.0, 8.0) },
             uOffset: { value: new THREE.Vector2(0, 0) },
             uScale: { value: new THREE.Vector2(1, 1) },
-            uTile: { value: 1.0 } 
+            uTile: { value: 0.0 } // Tile disabled by default
         };
 
         // ==========================================
-        // LEFT PANE: 2D TEXTURE SPACE
+        // LEFT PANE MAIN: 2D TEXTURE SPACE
         // ==========================================
         const sceneUV = new THREE.Scene();
         sceneUV.background = new THREE.Color('#111111');
@@ -475,7 +493,33 @@
         sceneUV.add(tileLine);
 
         // ==========================================
-        // RIGHT PANE: 3D INTERACTIVE UNWRAPPER
+        // LEFT PANE HUD: U, V AXES
+        // ==========================================
+        const sceneAxesUV = new THREE.Scene();
+        const cameraAxesUV = new THREE.OrthographicCamera(-0.2, 1.4, 1.4, -0.2, 0.1, 10);
+        cameraAxesUV.position.set(0, 0, 5);
+
+        const uAxisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(1,0,0)]);
+        const uAxis = new THREE.Line(uAxisGeo, new THREE.LineBasicMaterial({ color: 0xff4444, linewidth: 2 }));
+        sceneAxesUV.add(uAxis);
+
+        const vAxisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,1,0)]);
+        const vAxis = new THREE.Line(vAxisGeo, new THREE.LineBasicMaterial({ color: 0x44ff44, linewidth: 2 }));
+        sceneAxesUV.add(vAxis);
+
+        const labelU = createTextSprite('U', '#ff4444');
+        labelU.position.set(1.2, 0, 0);
+        labelU.scale.set(0.4, 0.4, 1);
+        sceneAxesUV.add(labelU);
+
+        const labelV = createTextSprite('V', '#44ff44');
+        labelV.position.set(0, 1.2, 0);
+        labelV.scale.set(0.4, 0.4, 1);
+        sceneAxesUV.add(labelV);
+
+
+        // ==========================================
+        // RIGHT PANE MAIN: 3D INTERACTIVE UNWRAPPER
         // ==========================================
         const scene3D = new THREE.Scene();
         scene3D.background = new THREE.Color('#0b0c10');
@@ -551,6 +595,42 @@
         scene3D.add(cubeMesh);
 
         // ==========================================
+        // RIGHT PANE HUD: X, Y, Z AXES (Solid Lines, no gradient)
+        // ==========================================
+        const sceneAxes3D = new THREE.Scene();
+        const cameraAxes3D = new THREE.PerspectiveCamera(50, 1, 0.1, 10);
+        // Position is calculated dynamically in the render loop
+
+        // Custom solid color axes instead of AxesHelper gradient
+        const xAxisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(1.2,0,0)]);
+        const xAxisHUD = new THREE.Line(xAxisGeo, new THREE.LineBasicMaterial({ color: 0xff4444, linewidth: 2 }));
+        sceneAxes3D.add(xAxisHUD);
+
+        const yAxisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,1.2,0)]);
+        const yAxisHUD = new THREE.Line(yAxisGeo, new THREE.LineBasicMaterial({ color: 0x44ff44, linewidth: 2 }));
+        sceneAxes3D.add(yAxisHUD);
+
+        const zAxisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,1.2)]);
+        const zAxisHUD = new THREE.Line(zAxisGeo, new THREE.LineBasicMaterial({ color: 0x4444ff, linewidth: 2 }));
+        sceneAxes3D.add(zAxisHUD);
+
+        const labelX = createTextSprite('X', '#ff4444');
+        labelX.position.set(1.4, 0, 0);
+        labelX.scale.set(0.5, 0.5, 1);
+        sceneAxes3D.add(labelX);
+
+        const labelY = createTextSprite('Y', '#44ff44');
+        labelY.position.set(0, 1.4, 0);
+        labelY.scale.set(0.5, 0.5, 1);
+        sceneAxes3D.add(labelY);
+
+        const labelZ = createTextSprite('Z', '#4444ff');
+        labelZ.position.set(0, 0, 1.4);
+        labelZ.scale.set(0.5, 0.5, 1);
+        sceneAxes3D.add(labelZ);
+
+
+        // ==========================================
         // INTERACTIVE UV NODES & WIREFRAME
         // ==========================================
         
@@ -570,8 +650,8 @@
         }
 
         const interactivePoints = [];
-        const pointGeo = new THREE.PlaneGeometry(0.016, 0.016); // 1/3 size and square
-        const pointMat = new THREE.MeshBasicMaterial({ color: 0xffff00 }); // Yellow nodes
+        const pointGeo = new THREE.PlaneGeometry(0.016, 0.016); 
+        const pointMat = new THREE.MeshBasicMaterial({ color: 0xffff00 }); 
         
         uniqueUVs.forEach(uvData => {
             const pt = new THREE.Mesh(pointGeo, pointMat);
@@ -646,7 +726,7 @@
         let hoveredPoint = null;
 
         leftPane.addEventListener('pointerdown', (e) => {
-            if (e.target.id === 'btn-reset-uv' || sharedUniforms.uUnwrap.value > 0.0) return; // Lock if unwrapped
+            if (e.target.id === 'btn-reset-uv' || sharedUniforms.uUnwrap.value > 0.0) return; 
             const rect = leftPane.getBoundingClientRect();
             mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
             mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -676,7 +756,7 @@
                     hoveredPoint = null;
                 }
                 leftPane.style.cursor = 'default';
-                return; // Lock if unwrapped
+                return; 
             }
             
             const rect = leftPane.getBoundingClientRect();
@@ -823,7 +903,7 @@
             document.getElementById('val-v-scale').innerText = sharedUniforms.uScale.value.y.toFixed(2);
         });
 
-        // --- Master Render Loop (Scissor Test) ---
+        // --- Master Render Loop ---
         function animate() {
             requestAnimationFrame(animate);
             
@@ -831,7 +911,6 @@
 
             const unwrapVal = sharedUniforms.uUnwrap.value;
             
-            // Toggle node visibility when locked (unwrap > 0)
             const nodesVisible = (unwrapVal === 0.0);
             interactivePoints.forEach(pt => {
                 pt.visible = nodesVisible;
@@ -850,13 +929,36 @@
                 controls3D.update();
             }
 
+            // Sync 3D HUD Camera Rotation to orbit around its local origin accurately
+            cameraAxes3D.position.copy(camera3D.position).sub(controls3D.target).normalize().multiplyScalar(3.5);
+            cameraAxes3D.lookAt(sceneAxes3D.position);
+
+            renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+            renderer.setScissor(0, 0, window.innerWidth, window.innerHeight);
+            renderer.clear();
+
+            // 1. Render Left Pane (Main Scene)
             renderer.setViewport(leftX, leftY, leftW, leftH);
             renderer.setScissor(leftX, leftY, leftW, leftH);
             renderer.render(sceneUV, cameraUV);
 
+            // 2. Render Left Pane HUD (120x120 corner overlay)
+            const hudSize = 120;
+            renderer.setViewport(leftX, leftY, hudSize, hudSize);
+            renderer.setScissor(leftX, leftY, hudSize, hudSize);
+            renderer.clearDepth();
+            renderer.render(sceneAxesUV, cameraAxesUV);
+
+            // 3. Render Right Pane (Main Scene)
             renderer.setViewport(rightX, rightY, rightW, rightH);
             renderer.setScissor(rightX, rightY, rightW, rightH);
             renderer.render(scene3D, camera3D);
+
+            // 4. Render Right Pane HUD (120x120 corner overlay)
+            renderer.setViewport(rightX, rightY, hudSize, hudSize);
+            renderer.setScissor(rightX, rightY, hudSize, hudSize);
+            renderer.clearDepth();
+            renderer.render(sceneAxes3D, cameraAxes3D);
         }
         animate();
     </script>
